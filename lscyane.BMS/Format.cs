@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -273,20 +274,72 @@ namespace lscyane.BMS
         /// <summary>
         /// BMSファイルを読み込む
         /// </summary>
+        /// <param name="path">ファイルパス</param>
+        /// <param name="enc">文字コード。null の場合は自動判別する。</param>
         public static Format Load(string path, Encoding? enc = null)
         {
-            var bms = new Format();
-
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
             if (enc == null)
             {
-                // エンコーディングを自動判別
-                byte[] fileBytes = System.IO.File.ReadAllBytes(path);
-                var charSet = Hnx8.ReadJEnc.ReadJEnc.JP.GetEncoding(fileBytes, fileBytes.Length, out string text);
-                enc = charSet?.GetEncoding() ?? Encoding.GetEncoding("Shift_JIS");
+                enc = DetectEncoding(File.ReadAllBytes(path));
             }
 
-            using var sr = new System.IO.StreamReader(path, enc);
+            using var sr = new StreamReader(path, enc);
+            return LoadReader(sr);
+        }
+
+        /// <summary>
+        /// ストリームからBMSを読み込む。成功・失敗にかかわらずストリームを閉じる。
+        /// </summary>
+        /// <param name="stream">シーク可能な場合は先頭から、それ以外は現在位置から読み込むストリーム。</param>
+        /// <param name="enc">文字コード。null の場合は入力全体をメモリに読み込み、自動判別する。</param>
+        public static Format Load(Stream stream, Encoding? enc = null)
+        {
+            if (stream == null) throw new ArgumentNullException(nameof(stream));
+
+            using (stream)
+            {
+                if (stream.CanSeek) stream.Seek(0, SeekOrigin.Begin);
+                Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+                if (enc == null)
+                {
+                    using var buffer = new MemoryStream();
+                    stream.CopyTo(buffer);
+                    enc = DetectEncoding(buffer.ToArray());
+                    buffer.Position = 0;
+                    using var bufferedReader = new StreamReader(buffer, enc);
+                    return LoadReader(bufferedReader);
+                }
+
+                using var reader = new StreamReader(stream, enc, true, 1024, leaveOpen: true);
+                return LoadReader(reader);
+            }
+        }
+
+        /// <summary>
+        /// バイト列からBMSを読み込む。
+        /// </summary>
+        /// <param name="bytes">BMSのバイト列。</param>
+        /// <param name="enc">文字コード。null の場合は自動判別する。</param>
+        public static Format Load(byte[] bytes, Encoding? enc = null)
+        {
+            if (bytes == null) throw new ArgumentNullException(nameof(bytes));
+
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            enc ??= DetectEncoding(bytes);
+            using var reader = new StreamReader(new MemoryStream(bytes, writable: false), enc);
+            return LoadReader(reader);
+        }
+
+        static Encoding DetectEncoding(byte[] bytes)
+        {
+            var charSet = Hnx8.ReadJEnc.ReadJEnc.JP.GetEncoding(bytes, bytes.Length, out string text);
+            return charSet?.GetEncoding() ?? Encoding.GetEncoding("Shift_JIS");
+        }
+
+        static Format LoadReader(StreamReader sr)
+        {
+            var bms = new Format();
             while (!sr.EndOfStream)
             {
                 var line = sr.ReadLine()?.Trim();

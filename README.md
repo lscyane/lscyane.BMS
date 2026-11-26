@@ -30,7 +30,7 @@ Example (CLI):
 
 ## Usage / 使い方
 
-Shift_JIS is used by default. `CodePagesEncodingProvider` is registered internally when loading/saving.
+When loading, the encoding is detected automatically unless specified; Shift_JIS is used if detection fails. `CodePagesEncodingProvider` is registered internally when loading/saving.
 
 - Read (読み込み):
 
@@ -38,13 +38,23 @@ Shift_JIS is used by default. `CodePagesEncodingProvider` is registered internal
 using System.Text;
 using lscyane.BMS;
 
-// Shift_JIS is default if enc == null
+// Detect the encoding automatically (falling back to Shift_JIS)
 var bms = Format.Load("score.bms");
+
+// Read from a byte array or a stream, optionally specifying an encoding
+var fromBytes = Format.Load(bytes, Encoding.UTF8);
+var fromStream = Format.Load(stream);
 
 // Access headers, notes, definitions
 var title = bms.Header.TITLE;
 int noteCount = bms.Notes.Count;
 ```
+
+`Load(Stream)` closes the supplied stream on success or failure. Seekable streams
+are read from the beginning; non-seekable streams are read from their current
+position. Automatic encoding detection buffers the input in memory. All overloads
+honor a BOM, including when an encoding is supplied. Because `Load` has multiple
+overloads, a null literal must be cast to the intended input type.
 
 - Write (書き出し):
 
@@ -66,7 +76,7 @@ bms.Save(
 
 Notes / 注意:
 - `supportedHeaders` に空配列を渡すとフィルタされず、サポートするヘッダがすべて出力されます。
-- 文字コードを明示しない場合、Shift_JIS が使用されます。
+- 読み込み時に文字コードを明示しない場合は自動判別し、判別できない場合は Shift_JIS を使用します。
 
 ## Contributing / 貢献
 Issues / PR: 未定（TBD）。現時点ではバグ報告歓迎です。

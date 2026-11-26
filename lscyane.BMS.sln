@@ -5,6 +5,8 @@ VisualStudioVersion = 17.14.36203.30 d17.14
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "lscyane.BMS", "lscyane.BMS\lscyane.BMS.csproj", "{BA6DFEAD-7808-4F4B-A580-6A258C7DEC43}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "lscyane.BMS.Tests", "lscyane.BMS.Tests\lscyane.BMS.Tests.csproj", "{0BE4C23A-1F2D-447D-AB6D-9B8AA7738D92}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{BA6DFEAD-7808-4F4B-A580-6A258C7DEC43}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{BA6DFEAD-7808-4F4B-A580-6A258C7DEC43}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{BA6DFEAD-7808-4F4B-A580-6A258C7DEC43}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0BE4C23A-1F2D-447D-AB6D-9B8AA7738D92}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0BE4C23A-1F2D-447D-AB6D-9B8AA7738D92}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0BE4C23A-1F2D-447D-AB6D-9B8AA7738D92}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0BE4C23A-1F2D-447D-AB6D-9B8AA7738D92}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
