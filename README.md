@@ -56,6 +56,9 @@ position. Automatic encoding detection buffers the input in memory. All overload
 honor a BOM, including when an encoding is supplied. Because `Load` has multiple
 overloads, a null literal must be cast to the intended input type.
 
+Numeric values are read and written using the invariant culture (for example,
+`120.5` for a fractional BPM), regardless of the device's regional settings.
+
 - Write (‘‚«o‚µ):
 
 ```csharp

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -74,7 +75,10 @@ namespace lscyane.BMS
                 // サポートしていないものは出力しない
                 if ((supportedHeaders.Length != 0) && (supportedHeaders.Any(x => x == key) == false)) return;
                 // 出力
-                sw.WriteLine($"{key}{option.HeaderSplitter}{value}");
+                var formatted = value is IFormattable formattable
+                    ? formattable.ToString(null, CultureInfo.InvariantCulture)
+                    : value.ToString();
+                sw.WriteLine($"{key}{option.HeaderSplitter}{formatted}");
             }
             WriteHeader("#TITLE", Header.TITLE);
             WriteHeader("#ARTIST", Header.ARTIST);
@@ -152,7 +156,7 @@ namespace lscyane.BMS
             {
                 if (double.IsNaN(kv.Value) == false)
                 {
-                    sw.WriteLine($"#BPM{kv.Key,2}{split_d}{kv.Value}");
+                    sw.WriteLine($"#BPM{kv.Key,2}{split_d}{kv.Value.ToString(CultureInfo.InvariantCulture)}");
                 }
             }
             sw.WriteLine("");
@@ -160,7 +164,7 @@ namespace lscyane.BMS
             {
                 if (double.IsNaN(kv.Value) == false)
                 {
-                    sw.WriteLine($"#STOP{kv.Key,2}{split_d}{kv.Value}");
+                    sw.WriteLine($"#STOP{kv.Key,2}{split_d}{kv.Value.ToString(CultureInfo.InvariantCulture)}");
                 }
             }
             sw.WriteLine("");
@@ -168,14 +172,14 @@ namespace lscyane.BMS
             {
                 if (double.IsNaN(kv.Value) == false)
                 {
-                    sw.WriteLine($"#SCROLL{kv.Key,2}{split_d}{kv.Value}");
+                    sw.WriteLine($"#SCROLL{kv.Key,2}{split_d}{kv.Value.ToString(CultureInfo.InvariantCulture)}");
                 }
             }
 
             sw.WriteLine("");
             foreach (var kv in this.BarMagnification.OrderBy(k => k.Key))
             {
-                sw.WriteLine($"#{kv.Key:D03}02:{kv.Value}");
+                sw.WriteLine($"#{kv.Key:D03}02:{kv.Value.ToString(CultureInfo.InvariantCulture)}");
             }
 
             // --------------------------
@@ -240,7 +244,7 @@ namespace lscyane.BMS
 
                     // サブチャンネルダミー
                     last_subch++;
-                    var current_subch = (group.Key.Channel.Length != 4) ? 0 : (int.Parse(group.Key.Channel.Substring(2, 2), System.Globalization.NumberStyles.HexNumber));
+                    var current_subch = (group.Key.Channel.Length != 4) ? 0 : (int.Parse(group.Key.Channel.Substring(2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
                     for (; last_subch < current_subch; last_subch++)
                     {
                         sw.WriteLine($"#{measure:000}{channel}:00");
@@ -394,16 +398,16 @@ namespace lscyane.BMS
                     case "#STAGEFILE":  bms.Header.STAGEFILE = value; break;
                     case "#BACKGROUND": bms.Header.BACKGROUND = value; break;
                     case "#RESULTIMAGE":bms.Header.RESULTIMAGE = value; break;
-                    case "#BPM":        bms.Header.BPM = decimal.TryParse(value, out var bpm) ? bpm : 0; break;
+                    case "#BPM":        bms.Header.BPM = decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var bpm) ? bpm : 0; break;
                     case "#DLEVEL":     bms.Header.DLEVEL = value; break;
                     case "#GLEVEL":     bms.Header.GLEVEL = value; break;
                     case "#BLEVEL":     bms.Header.BLEVEL = value; break;
-                    case "#PLAYLEVEL":  bms.Header.PLAYLEVEL = int.TryParse(value, out var plv) ? plv : 0; break;
-                    case "#RANK":       bms.Header.RANK = int.TryParse(value, out var rnk) ? rnk : 0; break;
-                    case "#PLAYER":     bms.Header.PLAYER = int.TryParse(value, out var ply) ? ply : 0; break;
-                    case "#TOTAL":      bms.Header.TOTAL = int.TryParse(value, out var tot) ? tot : 0; break;
+                    case "#PLAYLEVEL":  bms.Header.PLAYLEVEL = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var plv) ? plv : 0; break;
+                    case "#RANK":       bms.Header.RANK = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rnk) ? rnk : 0; break;
+                    case "#PLAYER":     bms.Header.PLAYER = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var ply) ? ply : 0; break;
+                    case "#TOTAL":      bms.Header.TOTAL = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var tot) ? tot : 0; break;
                     case "#LNOBJ":      bms.Header.LNOBJ = value; break;
-                    case "#LNMODE":     bms.Header.LNMODE = int.TryParse(value, out var lnmode) ? lnmode : 0; break;
+                    case "#LNMODE":     bms.Header.LNMODE = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var lnmode) ? lnmode : 0; break;
 
                     case "#RANDOM": throw new NotSupportedException("Not Supported #RANDOM");
                     case "#IF": throw new NotSupportedException("Not Supported #IF");
@@ -471,7 +475,7 @@ namespace lscyane.BMS
             else if (key.StartsWith("#BPM"))
             {
                 var idStr = key.Substring(4, 2); // "01" 部分
-                if (!double.TryParse(value, out var bpmValue))
+                if (!double.TryParse(value, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var bpmValue))
                     return false;
                 bms.BPMDefs[idStr] = bpmValue;
                 return true;
@@ -479,7 +483,7 @@ namespace lscyane.BMS
             else if (key.StartsWith("#STOP"))
             {
                 var idStr = key.Substring(5, 2); // "01" 部分
-                if (!double.TryParse(value, out var stpValue))
+                if (!double.TryParse(value, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var stpValue))
                     return false;
                 bms.STOP[idStr] = stpValue;
                 return true;
@@ -487,7 +491,7 @@ namespace lscyane.BMS
             else if (key.StartsWith("#SCROLL"))
             {
                 var idStr = key.Substring(7, 2); // "01" 部分
-                if (!double.TryParse(value, out var scrollValue))
+                if (!double.TryParse(value, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var scrollValue))
                     return false;
                 bms.SCROLL[idStr] = scrollValue;
                 return true;
@@ -509,7 +513,7 @@ namespace lscyane.BMS
 
             // ノート系 (#<小節番号><チャンネル>:<データ列>)
             var header = line.Substring(1, 5); // "00111" 部分
-            if (!int.TryParse(header.Substring(0, 3), out var measure)) return false;
+            if (!int.TryParse(header.Substring(0, 3), NumberStyles.Integer, CultureInfo.InvariantCulture, out var measure)) return false;
 
             // エラーチェック : チャンネル番号の確認
             var channel = header.Substring(3, 2);
@@ -525,7 +529,7 @@ namespace lscyane.BMS
             // 特殊チャンネル [小節の短縮]
             if (channel == "02")
             {
-                double mag = double.Parse(data);
+                double mag = double.Parse(data, CultureInfo.InvariantCulture);
                 bms.BarMagnification.Add(measure, mag);
                 return true;
             }

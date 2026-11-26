@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace lscyane.BMS.Tests;
@@ -113,6 +114,120 @@ public class FormatLoadTests
         var stream = new TrackingStream(Array.Empty<byte>(), canSeek: false);
         Assert.Empty(Format.Load(stream).Notes);
         Assert.True(stream.Disposed);
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("fr-FR")]
+    public void NumericValuesAreCultureIndependentAndRoundTrip(string cultureName)
+    {
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+            const string text = "#BPM 120.5\n#PLAYLEVEL 12\n#RANK 3\n#PLAYER 2\n#TOTAL 100\n#LNMODE 1\n"
+                + "#BPM01 1.25e2\n#STOP01 2.5\n#SCROLL01 -1.5\n#00102:0.75\n#00111:0100\n";
+            var chart = Format.Load(Encoding.UTF8.GetBytes(text), Encoding.UTF8);
+            AssertNumericValues(chart);
+
+            var path = Path.GetTempFileName();
+            try
+            {
+                chart.Save(path, Array.Empty<string>(), new OutputOption { Encoding = Encoding.UTF8 });
+                var saved = File.ReadAllText(path, Encoding.UTF8);
+                Assert.Contains("#BPM:120.5", saved);
+                Assert.Contains("#BPM01:125", saved);
+                Assert.Contains("#STOP01:2.5", saved);
+                Assert.Contains("#SCROLL01:-1.5", saved);
+                Assert.Contains("#00102:0.75", saved);
+                AssertNumericValues(Format.Load(path, Encoding.UTF8));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
+    }
+
+    [Fact]
+    public void IntegerValuesUseInvariantSigns()
+    {
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            var culture = (CultureInfo)CultureInfo.GetCultureInfo("fr-FR").Clone();
+            culture.NumberFormat.NegativeSign = "~";
+            culture.NumberFormat.PositiveSign = "!";
+            CultureInfo.CurrentCulture = culture;
+            var chart = Format.Load(Encoding.UTF8.GetBytes(
+                "#PLAYLEVEL -12\n#RANK +3\n#PLAYER -2\n#TOTAL +100\n#LNMODE -1\n"), Encoding.UTF8);
+            Assert.Equal(-12, chart.Header.PLAYLEVEL);
+            Assert.Equal(3, chart.Header.RANK);
+            Assert.Equal(-2, chart.Header.PLAYER);
+            Assert.Equal(100, chart.Header.TOTAL);
+            Assert.Equal(-1, chart.Header.LNMODE);
+
+            var path = Path.GetTempFileName();
+            try
+            {
+                chart.Save(path, Array.Empty<string>(), new OutputOption { Encoding = Encoding.UTF8 });
+                Assert.Contains("#PLAYLEVEL:-12", File.ReadAllText(path, Encoding.UTF8));
+                var reloaded = Format.Load(path, Encoding.UTF8);
+                Assert.Equal(-12, reloaded.Header.PLAYLEVEL);
+                Assert.Equal(-2, reloaded.Header.PLAYER);
+                Assert.Equal(-1, reloaded.Header.LNMODE);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    public void InvalidNumericValuesKeepExistingErrorBehavior(string cultureName)
+    {
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
+            var chart = Format.Load(Encoding.UTF8.GetBytes("#BPM invalid\n#BPM01 invalid\n"), Encoding.UTF8);
+            Assert.Equal(0m, chart.Header.BPM);
+            Assert.Empty(chart.BPMDefs);
+            Assert.Contains("#BPM01 invalid", chart.FreeText);
+            Assert.Throws<FormatException>(() =>
+                Format.Load(Encoding.UTF8.GetBytes("#00102:invalid\n"), Encoding.UTF8));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
+    }
+
+    private static void AssertNumericValues(Format chart)
+    {
+        Assert.Equal(120.5m, chart.Header.BPM);
+        Assert.Equal(12, chart.Header.PLAYLEVEL);
+        Assert.Equal(3, chart.Header.RANK);
+        Assert.Equal(2, chart.Header.PLAYER);
+        Assert.Equal(100, chart.Header.TOTAL);
+        Assert.Equal(1, chart.Header.LNMODE);
+        Assert.Equal(125d, chart.BPMDefs["01"]);
+        Assert.Equal(2.5d, chart.STOP["01"]);
+        Assert.Equal(-1.5d, chart.SCROLL["01"]);
+        Assert.Equal(0.75d, chart.BarMagnification[1]);
+        Assert.Equal(1, Assert.Single(chart.Notes).Measure);
     }
 
     private static void AssertChart(Format chart)
